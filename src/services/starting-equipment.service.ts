@@ -613,6 +613,21 @@ function getItemDefaults(itemName: string): {
         };
     }
 
+    // Generic weapon categories (D&D "choose a martial/simple weapon")
+    if (name.includes('martial weapon') || name.includes('simple weapon')) {
+        const isMartial = name.includes('martial');
+        return {
+            type: 'weapon',
+            weight: 3,
+            value: isMartial ? 15 : 5,
+            description: isMartial ? 'A martial weapon of your choice.' : 'A simple weapon of your choice.',
+            properties: {
+                damage: isMartial ? '1d8' : '1d6',
+                damageType: 'slashing'
+            }
+        };
+    }
+
     // Default for unknown items
     return {
         type: 'misc',
