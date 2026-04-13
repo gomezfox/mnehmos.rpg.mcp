@@ -2138,6 +2138,11 @@ export async function handleEndEncounter(args: unknown, ctx: SessionContext) {
         }
     }
 
+    // Mark encounter as completed in the database
+    const db = getDb(process.env.NODE_ENV === 'test' ? ':memory:' : 'rpg.db');
+    db.prepare(`UPDATE encounters SET status = 'completed', updated_at = ? WHERE id = ?`)
+        .run(new Date().toISOString(), parsed.encounterId);
+
     // Now delete the encounter from memory
     getCombatManager().delete(namespacedId);
 

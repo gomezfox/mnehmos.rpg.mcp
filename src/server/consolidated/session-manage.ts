@@ -191,6 +191,8 @@ async function handleGetContext(input: SessionManageInput, _ctx: SessionContext)
                     id: m.character.id,
                     name: m.character.name,
                     level: m.character.level,
+                    race: (m.character as any).race || 'Unknown',
+                    class: (m.character as any).characterClass || 'Adventurer',
                     hp: m.character.hp,
                     maxHp: m.character.maxHp,
                     ac: m.character.ac,
