@@ -357,8 +357,12 @@ export function characterKnowsSpell(character: Character, spellName: string): { 
  * Check if character has spell slot available at the given level
  */
 export function hasSpellSlotAvailable(character: Character, minLevel: number): { available: boolean; availableLevel?: number; reason?: string } {
-    const charClass = (character.characterClass || 'fighter') as CharacterClass;
+    const charClass = (character.characterClass || 'fighter').toLowerCase() as CharacterClass;
     const config = SPELLCASTING_CONFIG[charClass];
+
+    if (!config) {
+        return { available: false, reason: `${charClass} is not a recognized spellcasting class` };
+    }
 
     if (config.pactMagic) {
         // Warlock uses pact magic
@@ -607,8 +611,8 @@ export function validateSpellCast(
     }
 
     // For Warlock, always use pact slot level
-    const config = SPELLCASTING_CONFIG[(character.characterClass || 'fighter') as CharacterClass];
-    if (config.pactMagic) {
+    const config = SPELLCASTING_CONFIG[(character.characterClass || 'fighter').toLowerCase() as CharacterClass];
+    if (config?.pactMagic) {
         targetSlotLevel = slotCheck.availableLevel!;
     }
 
@@ -623,10 +627,10 @@ export function validateSpellCast(
  * Consume a spell slot after successful cast
  */
 export function consumeSpellSlot(character: Character, slotLevel: number): Character {
-    const charClass = (character.characterClass || 'fighter') as CharacterClass;
+    const charClass = (character.characterClass || 'fighter').toLowerCase() as CharacterClass;
     const config = SPELLCASTING_CONFIG[charClass];
 
-    if (config.pactMagic) {
+    if (config?.pactMagic) {
         // Warlock pact magic
         if (character.pactMagicSlots && character.pactMagicSlots.current > 0) {
             return {
