@@ -1020,6 +1020,8 @@ Terrain patterns: arena, canyon, river_valley, mountain_pass, maze
 2. Use combat_action for attacks, combat_map for visualization
 3. Use corpse_manage after combat ends
 
+💡 For instant combat with preset creatures, use combat_manage { action: "spawn_quick_enemy" } instead.
+
 Actions: spawn_character, spawn_location, spawn_encounter, spawn_preset_location, spawn_tactical`,
     inputSchema: SpawnManageInputSchema
 };
