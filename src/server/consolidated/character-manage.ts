@@ -185,21 +185,21 @@ async function handleCreate(args: z.infer<typeof CreateSchema>): Promise<object>
     const maxHp = args.maxHp ?? hp;
     const characterId = randomUUID();
 
-    // Provision starting equipment and spells if enabled
-    let provisioningResult = null;
+    // Determine provisioning intent (spells needed for character record, equipment after)
     const shouldProvision = args.provisionEquipment !== false &&
         (args.characterType === 'pc' || args.characterType === undefined);
 
+    // Pre-provision spells only (no DB writes) to include in character record
+    let spellProvisioningResult = null;
     if (shouldProvision) {
-        provisioningResult = provisionStartingEquipment(
+        spellProvisioningResult = provisionStartingEquipment(
             db,
             characterId,
             className,
             args.level ?? 1,
             {
-                customEquipment: args.customEquipment,
+                skipEquipment: true,
                 customSpells: args.knownSpells?.length ? args.knownSpells : undefined,
-                startingGold: args.startingGold
             }
         );
     }
@@ -220,22 +220,47 @@ async function handleCreate(args: z.infer<typeof CreateSchema>): Promise<object>
         characterType: args.characterType ?? 'pc',
         factionId: args.factionId,
         behavior: args.behavior,
-        knownSpells: provisioningResult?.spellsGranted.length
-            ? [...new Set([...args.knownSpells || [], ...provisioningResult.spellsGranted])]
+        knownSpells: spellProvisioningResult?.spellsGranted.length
+            ? [...new Set([...args.knownSpells || [], ...spellProvisioningResult.spellsGranted])]
             : args.knownSpells || [],
-        cantripsKnown: provisioningResult?.cantripsGranted || [],
-        preparedSpells: args.preparedSpells || [],
+        cantripsKnown: spellProvisioningResult?.cantripsGranted || [],
+        preparedSpells: args.preparedSpells?.length
+            ? args.preparedSpells
+            : [...new Set([...args.knownSpells || [], ...spellProvisioningResult?.spellsGranted || []])],
         resistances: args.resistances || [],
         vulnerabilities: args.vulnerabilities || [],
         immunities: args.immunities || [],
-        spellSlots: convertSpellSlotsToObject(provisioningResult?.spellSlots ?? null),
-        pactMagicSlots: provisioningResult?.pactMagicSlots || undefined,
+        spellSlots: convertSpellSlotsToObject(spellProvisioningResult?.spellSlots ?? null),
+        pactMagicSlots: spellProvisioningResult?.pactMagicSlots || undefined,
         xp: 0,
         createdAt: now,
         updatedAt: now
     };
 
     characterRepo.create(character as any);
+
+    // Provision equipment AFTER character exists in DB (FK constraint requires it)
+    let provisioningResult = null;
+    if (shouldProvision) {
+        provisioningResult = provisionStartingEquipment(
+            db,
+            characterId,
+            className,
+            args.level ?? 1,
+            {
+                skipSpells: true,
+                customEquipment: args.customEquipment,
+                startingGold: args.startingGold
+            }
+        );
+        // Merge spell info from earlier pass
+        if (spellProvisioningResult) {
+            provisioningResult.spellsGranted = spellProvisioningResult.spellsGranted;
+            provisioningResult.cantripsGranted = spellProvisioningResult.cantripsGranted;
+            provisioningResult.spellSlots = spellProvisioningResult.spellSlots;
+            provisioningResult.pactMagicSlots = spellProvisioningResult.pactMagicSlots;
+        }
+    }
 
     const response: Record<string, unknown> = { ...character, success: true };
     if (provisioningResult) {

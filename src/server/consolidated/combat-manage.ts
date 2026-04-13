@@ -37,7 +37,7 @@ type CombatManageAction = typeof ACTIONS[number];
 const ParticipantSchema = z.object({
     id: z.string(),
     name: z.string(),
-    initiativeBonus: z.number().int(),
+    initiativeBonus: z.number().int().default(0),
     hp: z.number().int().nonnegative(), // Allow 0 HP for dying characters
     maxHp: z.number().int().positive(),
     isEnemy: z.boolean().optional(),
@@ -60,7 +60,7 @@ const TerrainSchema = z.object({
 
 const CreateSchema = z.object({
     action: z.literal('create'),
-    seed: z.string().describe('Seed for deterministic combat resolution'),
+    seed: z.string().optional().describe('Seed for deterministic combat resolution (auto-generated if omitted)'),
     participants: z.array(ParticipantSchema).min(1),
     terrain: TerrainSchema
 });
@@ -138,7 +138,7 @@ const definitions: Record<CombatManageAction, ActionDefinition> = {
             if (!currentContext) throw new Error('No session context');
             // Transform params to original format
             const originalParams = {
-                seed: params.seed,
+                seed: params.seed || `encounter-${Date.now()}`,
                 participants: params.participants,
                 terrain: params.terrain
             };
