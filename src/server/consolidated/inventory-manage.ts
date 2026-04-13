@@ -263,15 +263,46 @@ const definitions: Record<InventoryAction, ActionDefinition> = {
                 throw new Error(`Failed to consume item`);
             }
 
-            const effect = item.properties?.effect || item.properties?.effects || 'No defined effect';
+            const targetId = params.targetId || params.characterId;
+            const props = item.properties as Record<string, unknown> | undefined;
+            let effect: string = props?.effect as string || props?.effects as string || 'No defined effect';
+            let healingDone = 0;
+
+            // Resolve healing potions
+            if (props?.healing && typeof props.healing === 'string') {
+                const { CharacterRepository } = await import('../../storage/repos/character.repo.js');
+                const db = (inventoryRepo as any).db;
+                const charRepo = new CharacterRepository(db);
+                const target = charRepo.findById(targetId);
+
+                if (target) {
+                    // Roll healing dice (e.g., "2d4+2")
+                    const diceMatch = props.healing.match(/(\d+)d(\d+)(?:\+(\d+))?/);
+                    if (diceMatch) {
+                        const [, count, sides, bonus] = diceMatch;
+                        let total = parseInt(bonus || '0');
+                        const rolls: number[] = [];
+                        for (let i = 0; i < parseInt(count); i++) {
+                            const roll = Math.floor(Math.random() * parseInt(sides)) + 1;
+                            rolls.push(roll);
+                            total += roll;
+                        }
+                        healingDone = Math.min(total, target.maxHp - target.hp);
+                        const newHp = Math.min(target.hp + total, target.maxHp);
+                        charRepo.update(targetId, { hp: newHp });
+                        effect = `Healed ${healingDone} HP (rolled ${rolls.join('+')}${bonus ? `+${bonus}` : ''} = ${total}). HP: ${target.hp} → ${newHp}/${target.maxHp}`;
+                    }
+                }
+            }
 
             return {
                 success: true,
                 actionType: 'use',
                 itemName: item.name,
                 characterId: params.characterId,
-                targetId: params.targetId || params.characterId,
+                targetId,
                 effect,
+                healingDone,
                 message: `Used ${item.name}`
             };
         },
@@ -296,6 +327,20 @@ const definitions: Record<InventoryAction, ActionDefinition> = {
             const item = itemRepo.findById(params.itemId);
             if (!item) {
                 throw new Error(`Item not found: ${params.itemId}`);
+            }
+
+            // Validate item type against slot
+            const slotTypeMap: Record<string, string[]> = {
+                mainhand: ['weapon'],
+                offhand: ['weapon', 'armor'], // shields are armor type
+                armor: ['armor'],
+                head: ['armor', 'misc'],
+                feet: ['armor', 'misc'],
+                accessory: ['armor', 'misc']
+            };
+            const allowedTypes = slotTypeMap[params.slot];
+            if (allowedTypes && !allowedTypes.includes(item.type)) {
+                throw new Error(`Cannot equip ${item.type} "${item.name}" in ${params.slot} slot. Allowed types: ${allowedTypes.join(', ')}`);
             }
 
             inventoryRepo.equipItem(params.characterId, params.itemId, params.slot);
