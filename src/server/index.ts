@@ -117,24 +117,33 @@ async function main() {
   const sessionIdSchema = z.object({ sessionId: z.string().optional() });
   
   for (const [toolName, entry] of Object.entries(registry)) {
-    // Handle all Zod schema types (object, omit, pick, etc.)
-    // .extend() only works on z.object(), so we use .and() which works universally
-    let extendedSchema: any;
-    if (typeof entry.schema.extend === 'function') {
-      // Standard z.object() - use .extend() for best performance
-      extendedSchema = entry.schema.extend({ sessionId: z.string().optional() });
-    } else if (typeof entry.schema.and === 'function') {
-      // .omit(), .pick(), or other transformed schemas - use .and()
-      extendedSchema = entry.schema.and(sessionIdSchema);
+    // Build the shape object for MCP SDK registration.
+    // We need to add sessionId to each tool's schema and extract the .shape
+    // for the SDK's parameter definitions.
+    let shape: Record<string, any>;
+
+    if (typeof entry.schema.extend === 'function' && entry.schema.shape) {
+      // Standard z.object() - use .extend() for clean shape merging
+      const extendedSchema = entry.schema.extend({ sessionId: z.string().optional() });
+      shape = extendedSchema.shape;
     } else {
-      // Fallback: wrap in intersection
-      extendedSchema = z.intersection(entry.schema, sessionIdSchema);
+      // Non-standard schema (omit, pick, intersection, etc.)
+      // Manually merge the original shape with sessionId rather than
+      // using .and() which produces z.intersection() without a .shape property
+      const baseShape = entry.schema.shape
+        || entry.schema._def?.schema?.shape
+        || {};
+      shape = { ...baseShape, sessionId: z.string().optional() };
     }
-    
+
+    if (Object.keys(shape).length === 0) {
+      console.error(`[Server] WARNING: Tool "${toolName}" registered with empty schema shape`);
+    }
+
     server.tool(
       toolName,
       entry.metadata.description,
-      extendedSchema.shape || extendedSchema._def?.schema?.shape || {},
+      shape,
       auditLogger.wrapHandler(
         toolName,
         withSession(entry.schema, entry.handler as any)
