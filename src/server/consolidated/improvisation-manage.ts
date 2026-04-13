@@ -126,7 +126,7 @@ const StuntSchema = z.object({
     actorType: z.enum(['character', 'npc']).default('character'),
     targetIds: z.array(z.string()).optional(),
     targetTypes: z.array(z.enum(['character', 'npc'])).optional(),
-    narrativeIntent: z.string(),
+    narrativeIntent: z.string().default('Improvised action'),
     skill: SkillEnum,
     dc: z.number().int().min(5).max(35),
     advantage: z.boolean().optional(),

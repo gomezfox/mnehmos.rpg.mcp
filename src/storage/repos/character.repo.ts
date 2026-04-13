@@ -118,7 +118,7 @@ export class CharacterRepository {
                 legendary_actions = ?, legendary_actions_remaining = ?,
                 legendary_resistances = ?, legendary_resistances_remaining = ?,
                 has_lair_actions = ?, resistances = ?, vulnerabilities = ?, immunities = ?,
-                current_room_id = ?, perception_bonus = ?, stealth_bonus = ?, updated_at = ?
+                current_room_id = ?, perception_bonus = ?, stealth_bonus = ?, xp = ?, updated_at = ?
             WHERE id = ?
         `);
 
@@ -157,6 +157,7 @@ export class CharacterRepository {
             // PHASE-2: Social hearing mechanics skill bonuses
             validChar.perceptionBonus || 0,
             validChar.stealthBonus || 0,
+            validChar.xp || 0,
             validChar.updatedAt,
             id
         );
