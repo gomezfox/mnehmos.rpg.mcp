@@ -144,7 +144,7 @@ async function handleInitialize(input: SessionManageInput, ctx: SessionContext):
         output += RichFormatter.section('Party Members');
         const rows = party.members.map(m => [
             m.character.name,
-            (m.character as any).characterClass || 'Adventurer',
+            (m.character as any).class || (m.character as any).characterClass || 'Adventurer',
             `${m.character.hp}/${m.character.maxHp}`,
             m.role === 'leader' ? '★' : ''
         ]);
@@ -192,7 +192,7 @@ async function handleGetContext(input: SessionManageInput, _ctx: SessionContext)
                     name: m.character.name,
                     level: m.character.level,
                     race: (m.character as any).race || 'Unknown',
-                    class: (m.character as any).characterClass || 'Adventurer',
+                    class: (m.character as any).class || (m.character as any).characterClass || 'Adventurer',
                     hp: m.character.hp,
                     maxHp: m.character.maxHp,
                     ac: m.character.ac,
