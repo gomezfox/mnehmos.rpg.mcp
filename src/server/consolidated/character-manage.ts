@@ -224,7 +224,9 @@ async function handleCreate(args: z.infer<typeof CreateSchema>): Promise<object>
             ? [...new Set([...args.knownSpells || [], ...spellProvisioningResult.spellsGranted])]
             : args.knownSpells || [],
         cantripsKnown: spellProvisioningResult?.cantripsGranted || [],
-        preparedSpells: args.preparedSpells || [],
+        preparedSpells: args.preparedSpells?.length
+            ? args.preparedSpells
+            : [...new Set([...args.knownSpells || [], ...spellProvisioningResult?.spellsGranted || []])],
         resistances: args.resistances || [],
         vulnerabilities: args.vulnerabilities || [],
         immunities: args.immunities || [],
