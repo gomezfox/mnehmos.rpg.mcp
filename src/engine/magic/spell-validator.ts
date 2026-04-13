@@ -125,8 +125,8 @@ export interface SpellValidationResult {
  * Get max spell level a character can cast based on class and level
  */
 export function getMaxSpellLevel(characterClass: CharacterClass, level: number): number {
-    const config = SPELLCASTING_CONFIG[characterClass];
-    if (!config.canCast) return 0;
+    const config = SPELLCASTING_CONFIG[characterClass.toLowerCase() as CharacterClass];
+    if (!config || !config.canCast) return 0;
     if (level < config.startLevel) return 0;
 
     if (config.pactMagic) {
@@ -159,7 +159,7 @@ export function getMaxSpellLevel(characterClass: CharacterClass, level: number):
  * Get initial spell slots for a character based on class and level
  */
 export function getInitialSpellSlots(characterClass: CharacterClass, level: number): SpellSlots {
-    const config = SPELLCASTING_CONFIG[characterClass];
+    const config = SPELLCASTING_CONFIG[characterClass.toLowerCase() as CharacterClass];
     const empty: SpellSlots = {
         level1: { current: 0, max: 0 },
         level2: { current: 0, max: 0 },
@@ -172,7 +172,7 @@ export function getInitialSpellSlots(characterClass: CharacterClass, level: numb
         level9: { current: 0, max: 0 }
     };
 
-    if (!config.canCast || level < config.startLevel) {
+    if (!config || !config.canCast || level < config.startLevel) {
         return empty;
     }
 
@@ -204,8 +204,8 @@ export function getInitialSpellSlots(characterClass: CharacterClass, level: numb
  * DC = 8 + proficiency bonus + spellcasting ability modifier
  */
 export function calculateSpellSaveDC(character: Character): number {
-    const config = SPELLCASTING_CONFIG[(character.characterClass || 'fighter') as CharacterClass];
-    if (!config.canCast) return 0;
+    const config = SPELLCASTING_CONFIG[(character.characterClass || 'fighter').toLowerCase() as CharacterClass];
+    if (!config || !config.canCast) return 0;
 
     const profBonus = Math.floor((character.level - 1) / 4) + 2;
     const abilityMod = getAbilityModifier(character, config.ability);
@@ -218,8 +218,8 @@ export function calculateSpellSaveDC(character: Character): number {
  * Attack = proficiency bonus + spellcasting ability modifier
  */
 export function calculateSpellAttackBonus(character: Character): number {
-    const config = SPELLCASTING_CONFIG[(character.characterClass || 'fighter') as CharacterClass];
-    if (!config.canCast) return 0;
+    const config = SPELLCASTING_CONFIG[(character.characterClass || 'fighter').toLowerCase() as CharacterClass];
+    if (!config || !config.canCast) return 0;
 
     const profBonus = Math.floor((character.level - 1) / 4) + 2;
     const abilityMod = getAbilityModifier(character, config.ability);
