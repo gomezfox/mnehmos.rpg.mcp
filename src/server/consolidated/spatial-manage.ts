@@ -71,7 +71,8 @@ const GetExitsSchema = z.object({
 const MoveSchema = z.object({
     action: z.literal('move'),
     characterId: z.string().uuid().describe('Character ID'),
-    roomId: z.string().uuid().describe('Destination room ID')
+    roomId: z.string().uuid().optional().describe('Destination room ID (or use direction instead)'),
+    direction: z.enum(['north', 'south', 'east', 'west', 'up', 'down', 'northeast', 'northwest', 'southeast', 'southwest']).optional().describe('Direction to move (resolves from current room exits)')
 });
 
 const ListSchema = z.object({
@@ -110,9 +111,45 @@ async function handleGetExits(args: z.infer<typeof GetExitsSchema>): Promise<obj
 
 async function handleMove(args: z.infer<typeof MoveSchema>): Promise<object> {
     if (!currentContext) throw new Error('No session context');
+
+    let targetRoomId = args.roomId;
+
+    // Resolve direction to roomId if direction was provided instead
+    if (!targetRoomId && args.direction) {
+        const { getDb } = await import('../../storage/index.js');
+        const { CharacterRepository } = await import('../../storage/repos/character.repo.js');
+        const { SpatialRepository } = await import('../../storage/repos/spatial.repo.js');
+        const db = getDb(process.env.NODE_ENV === 'test' ? ':memory:' : 'rpg.db');
+        const charRepo = new CharacterRepository(db);
+        const spatialRepo = new SpatialRepository(db);
+
+        const character = charRepo.findById(args.characterId);
+        if (!character || !character.currentRoomId) {
+            return { success: false, error: 'Character is not in any room. Move to a room by roomId first.' };
+        }
+
+        const currentRoom = spatialRepo.findById(character.currentRoomId);
+        if (!currentRoom) {
+            return { success: false, error: 'Current room not found' };
+        }
+
+        const exits = currentRoom.exits || [];
+        const matchingExit = exits.find((e: any) => e.direction === args.direction);
+        if (!matchingExit) {
+            const availableExits = exits.map((e: any) => e.direction).join(', ');
+            return { success: false, error: `No exit to the ${args.direction}. Available exits: ${availableExits || 'none'}` };
+        }
+
+        targetRoomId = matchingExit.targetNodeId;
+    }
+
+    if (!targetRoomId) {
+        return { success: false, error: 'Either roomId or direction is required' };
+    }
+
     const result = await handleMoveCharacterToRoom({
         characterId: args.characterId,
-        roomId: args.roomId
+        roomId: targetRoomId
     }, currentContext);
     return extractResultData(result, 'move');
 }

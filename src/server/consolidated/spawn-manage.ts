@@ -16,6 +16,7 @@ import { getDb } from '../../storage/index.js';
 import { CharacterRepository } from '../../storage/repos/character.repo.js';
 import { PartyRepository } from '../../storage/repos/party.repo.js';
 import { EncounterRepository } from '../../storage/repos/encounter.repo.js';
+import { POIRepository } from '../../storage/repos/poi.repo.js';
 import { SessionContext } from '../types.js';
 import { CombatEngine, CombatParticipant } from '../../engine/combat/engine.js';
 import { getCombatManager } from '../state/combat-manager.js';
@@ -346,21 +347,22 @@ async function handleSpawnLocation(input: SpawnManageInput, _ctx: SessionContext
         }
     }
 
-    // Create rooms if provided
+    // Create rooms if provided (using room_nodes table from spatial system)
     const createdRooms: Array<{ id: string; name: string }> = [];
     if (input.rooms && input.rooms.length > 0) {
         for (const roomData of input.rooms) {
             const roomId = randomUUID();
-            // Store room in database (simplified - real impl would use room repo)
             db.prepare(`
-                INSERT OR REPLACE INTO rooms (id, networkId, name, description, exits, createdAt, updatedAt)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO room_nodes (id, name, base_description, biome_context, atmospherics, exits, entity_ids, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             `).run(
                 roomId,
-                locationId,
                 roomData.name,
-                roomData.description || '',
+                roomData.description || 'A room.',
+                'urban',
+                '[]',
                 JSON.stringify(roomData.exits || []),
+                '[]',
                 now,
                 now
             );
@@ -710,32 +712,42 @@ async function handleSpawnPresetLocation(input: SpawnManageInput, _ctx: SessionC
     const locationId = randomUUID();
     const locationName = input.customName || presetData.name;
 
-    // Create POI
+    // Create POI via repository (ensures table exists)
+    const poiRepo = new POIRepository(db);
     const poiId = randomUUID();
-    db.prepare(`
-        INSERT OR REPLACE INTO pois (id, worldId, name, type, x, y, discoveryState, networkId, createdAt, updatedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-        poiId,
-        input.worldId,
-        locationName,
-        presetData.type,
-        input.x,
-        input.y,
-        input.discoveryState || 'discovered',
-        locationId,
-        now,
-        now
-    );
+    poiRepo.create({
+        id: poiId,
+        worldId: input.worldId!,
+        x: input.x!,
+        y: input.y!,
+        name: locationName,
+        description: `A ${presetData.type} location`,
+        category: presetData.type === 'tavern' ? 'settlement' : presetData.type === 'dungeon' ? 'dungeon' : 'landmark',
+        icon: presetData.type === 'tavern' ? 'inn' : presetData.type === 'dungeon' ? 'cave' : 'tree',
+        networkId: locationId,
+        discoveryState: (input.discoveryState as any) || 'discovered',
+        discoveredBy: [],
+        childPOIIds: [],
+        population: 0,
+        tags: [presetData.type],
+        createdAt: now,
+        updatedAt: now
+    });
 
-    // Create rooms
+    // Create node network for this location
+    db.prepare(`
+        INSERT OR REPLACE INTO node_networks (id, name, type, world_id, center_x, center_y, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(locationId, locationName, 'cluster', input.worldId, input.x, input.y, now, now);
+
+    // Create rooms in room_nodes table (spatial graph)
     const createdRooms: Array<{ id: string; name: string }> = [];
     for (const roomData of presetData.rooms) {
         const roomId = randomUUID();
         db.prepare(`
-            INSERT OR REPLACE INTO rooms (id, networkId, name, description, exits, createdAt, updatedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).run(roomId, locationId, roomData.name, roomData.description, '[]', now, now);
+            INSERT OR REPLACE INTO room_nodes (id, name, base_description, biome_context, atmospherics, exits, entity_ids, created_at, updated_at, network_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(roomId, roomData.name, roomData.description, 'urban', '[]', '[]', '[]', now, now, locationId);
         createdRooms.push({ id: roomId, name: roomData.name });
     }
 
