@@ -114,8 +114,7 @@ async function main() {
 
   const registry = buildConsolidatedRegistry();
   const toolCount = Object.keys(registry).length;
-  const sessionIdSchema = z.object({ sessionId: z.string().optional() });
-  
+
   for (const [toolName, entry] of Object.entries(registry)) {
     // Build the shape object for MCP SDK registration.
     // We need to add sessionId to each tool's schema and extract the .shape
